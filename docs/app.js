@@ -68,10 +68,11 @@
   }
   function toggleFav(id) {
     if (favs.has(id)) { favs.delete(id); toast('Убрано из избранного'); } else { favs.add(id); toast('Добавлено в избранное ❤️'); }
-    haptic('medium'); saveFavs(); refreshFavButtons();
+    haptic('medium'); saveFavs(); refreshFavButtons(); favBadge(true);
     if (cur === 'fav') render('fav');
   }
   function refreshFavButtons() {
+    favBadge(false);
     document.querySelectorAll('[data-fav]').forEach((b) => b.classList.toggle('on', favs.has(b.dataset.fav)));
   }
 
@@ -84,13 +85,31 @@
     scrollPos[cur] = window.scrollY;
     cur = tab; stack.length = 0;
     document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+    moveInd();
     render(tab);
     window.scrollTo(0, tab === 'ai' ? document.body.scrollHeight : 0);
     syncChrome();
   }
+  function moveInd() {
+    const ind = $('#tbInd'), b = $('.tabbar button.on');
+    if (!ind || !b) return;
+    ind.style.width = b.offsetWidth + 'px';
+    ind.style.transform = `translateX(${b.offsetLeft - 6}px)`;
+    ind.style.opacity = b.classList.contains('ai') ? '0' : '1';
+  }
+  window.addEventListener('resize', moveInd);
+  document.fonts?.ready.then(moveInd);
+  function favBadge(pop) {
+    const el = $('#favBadge'); if (!el) return;
+    const n = [...favs].filter((x) => byId[x]).length;
+    el.hidden = !n; el.textContent = n;
+    if (pop && n) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  }
   $('#tabbar').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]'); if (!b) return;
-    haptic(); show(b.dataset.tab);
+    if (b.dataset.tab === cur && !stack.length) return window.scrollTo({ top: b.dataset.tab === 'ai' ? document.body.scrollHeight : 0, behavior: 'smooth' });
+    try { tg?.HapticFeedback?.selectionChanged(); } catch {}
+    show(b.dataset.tab);
   });
 
   function render(tab) {
@@ -577,6 +596,7 @@
   function askAI(text) {
     chat.pending = text;
     if (cur === 'ai' && !stack.length) { chat.pending = null; return sendAI(text); }
+    try { tg?.HapticFeedback?.selectionChanged(); } catch {}
     show('ai');
   }
 
